@@ -1,0 +1,39 @@
+name: Code image bounded safety model
+on:
+  pull_request:
+    paths:
+      - 'reference/code_image_model.cpp'
+      - '.github/workflows/code-image-model.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify source identity
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git rev-parse HEAD HEAD^{tree}
+          git hash-object reference/code_image_model.cpp
+      - name: Run bounded model and mutation controls
+        run: |
+          set -euo pipefail
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror reference/code_image_model.cpp -o /tmp/code-image-model
+          /tmp/code-image-model | tee /tmp/model.log
+          grep -Fx 'CODE_IMAGE_MODEL_PASS' /tmp/model.log
+          grep -Fx '6/6 weakened models rejected' /tmp/model.log
+      - name: ASan and UBSan
+        run: |
+          set -euo pipefail
+          clang++ -std=c++17 -O1 -g -Wall -Wextra -Werror -fsanitize=address,undefined reference/code_image_model.cpp -o /tmp/code-image-model-san
+          ASAN_OPTIONS=halt_on_error=1 UBSAN_OPTIONS=halt_on_error=1 /tmp/code-image-model-san | tee /tmp/model-san.log
+          cmp /tmp/model.log /tmp/model-san.log
