@@ -1,0 +1,27 @@
+name: Atomic cohort routing descriptor reference
+on:
+  pull_request:
+    paths:
+      - 'research/2026-12/atomic-cohort-publication.mjs'
+      - '.github/workflows/atomic-cohort-publication.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Replay exact finite reference
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          node research/2026-12/atomic-cohort-publication.mjs | grep -Fx '{"scope":"SERIALIZED_COHORT_DESCRIPTOR_REFERENCE","good":{"states":1444,"edges":20216,"accepted":5714,"commits":75,"aborts":1200,"livePinCommits":63,"stoppedDenied":225},"mutants":{"earlyPublish":"uncommitted route visible","partialCommit":"invalid cohort commit","stoppedCommit":"invalid cohort commit","abortChangesRoute":"uncommitted route visible","stopDropsPin":"live pin lost","uncommittedEnter":"wrong image for new turn"}}'
+          node --jitless research/2026-12/atomic-cohort-publication.mjs | grep -Fx '{"scope":"SERIALIZED_COHORT_DESCRIPTOR_REFERENCE","good":{"states":1444,"edges":20216,"accepted":5714,"commits":75,"aborts":1200,"livePinCommits":63,"stoppedDenied":225},"mutants":{"earlyPublish":"uncommitted route visible","partialCommit":"invalid cohort commit","stoppedCommit":"invalid cohort commit","abortChangesRoute":"uncommitted route visible","stopDropsPin":"live pin lost","uncommittedEnter":"wrong image for new turn"}}'
+          test -z "$(git status --porcelain --untracked-files=all)"
