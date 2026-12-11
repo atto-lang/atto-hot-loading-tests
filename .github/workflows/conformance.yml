@@ -6,11 +6,6 @@ on:
     branches:
       - 'test/**'
   workflow_dispatch:
-    inputs:
-      source_mirror_ref:
-        description: 'Existing branch in THIS repository containing exact pinned oreslang-source.java Git tree'
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -21,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate shell syntax
         run: bash -n scripts/test.sh
       - name: Rust audit unit tests
@@ -32,22 +27,27 @@ jobs:
   runtime-integration:
     name: Real pinned GraalVM source integration
     # Always gate PRs and pushes on actual source-backed integration.
-    # An unavailable mirror is a hard validation blocker, never a green skip.
+    # An unavailable pinned public revision is a hard validation blocker, never a green skip.
     needs: fixture-audit
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout test suite
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           path: suite
           persist-credentials: false
-      - name: Checkout exact-source mirror in this repository
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.source_mirror_ref || 'validation/source-5db4f8b0' }}
-          path: oreslang-source.java
-          persist-credentials: false
+      - name: Fetch pinned public canonical compiler without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r expected < suite/SOURCE_REF
+          [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+          git init oreslang-source.java
+          git -C oreslang-source.java remote add origin https://github.com/atto-lang/atto-source.java.git
+          GIT_TERMINAL_PROMPT=0 git -C oreslang-source.java -c credential.helper= fetch --no-tags --depth=1 origin "$expected"
+          git -C oreslang-source.java checkout --detach FETCH_HEAD
+          test "$(git -C oreslang-source.java rev-parse HEAD)" = "$expected"
       - name: Install GraalVM JDK 25 and Maven cache
         uses: actions/setup-java@v4
         with:
