@@ -41,6 +41,7 @@ public final class LiveUpgradeProof {
         boolean nativeRun = "native".equals(args.length == 0 ? "jvm" : args[0]);
         check((NativeBuildMode.kind() == NativeBuildMode.Kind.AOT) == nativeRun,
                 "requested platform differs from actual build kind");
+        long processId = ProcessHandle.current().pid();
         String startupFailure = fixture("crash-on-start.atto");
         var profile = nativeRun ? ExecutionProfile.parse("aot", "server") : ExecutionProfile.serverJit();
         System.out.println("BUILD_KIND=" + NativeBuildMode.kind());
@@ -59,6 +60,10 @@ public final class LiveUpgradeProof {
                 operation.close();
                 var next = manager.reloadAndStart("service.atto", fixture("counter-v2.atto"));
                 check(manager.serving("service.atto") == next, "v2 not serving");
+                check(old.id() != next.id() && !old.sha256().equals(next.sha256()), "distinct source generations not recorded");
+                check(processId == ProcessHandle.current().pid(), "process identity changed at cutover");
+                System.out.println("COMPOSITION old-generation=" + old.id() + " old-source-sha256=" + old.sha256()
+                        + " new-generation=" + next.id() + " new-source-sha256=" + next.sha256());
                 check(!old.closed() && manager.liveGenerations() == 2, "old context lost during cutover");
                 rejects(() -> manager.retire(old.id()), "retired live v1 operation");
                 check(!old.closed(), "physical context closed while actor awaited network");
@@ -101,6 +106,8 @@ public final class LiveUpgradeProof {
                 check(next.closed() && manager.liveGenerations() == 0, "final resource leak");
             }
         }
+        check(processId == ProcessHandle.current().pid(), "process identity changed during retirement");
+        System.out.println("PROCESS_IDENTITY_UNCHANGED");
         System.out.println("LIVE_UPGRADE_PROOF_PASS");
     }
 }
