@@ -30,13 +30,22 @@ jobs:
     # An unavailable pinned public revision is a hard validation blocker, never a green skip.
     needs: fixture-audit
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Checkout test suite
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           path: suite
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Bind harness to exact head and tree
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C suite rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git -C suite status --porcelain)"
+          git -C suite rev-parse 'HEAD^{tree}'
       - name: Fetch pinned public canonical compiler without credentials
         shell: bash
         run: |
@@ -62,10 +71,22 @@ jobs:
         env:
           ORESLANG_SOURCE_DIR: ${{ github.workspace }}/oreslang-source.java
         run: bash scripts/test.sh
+      - name: Run independent Native Image live-upgrade proof (AOT host, interpreted guest)
+        working-directory: suite
+        env:
+          ORESLANG_SOURCE_DIR: ${{ github.workspace }}/oreslang-source.java
+        run: |
+          set -euo pipefail
+          bash scripts/native-proof.sh | tee target/live-upgrade-native.log
+          grep -Fx 'BUILD_KIND=AOT' target/live-upgrade-native.log
+          grep -Fx 'LIVE_UPGRADE_PROOF_PASS' target/live-upgrade-native.log
+          sha256sum target/live-upgrade-aot
       - name: Upload JUnit failure evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: hot-loading-junit-reports
-          path: suite/target/surefire-reports/
+          path: |
+            suite/target/surefire-reports/
+            suite/target/live-upgrade-native.log
           if-no-files-found: ignore
