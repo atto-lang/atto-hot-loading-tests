@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'tests/deployment-crash-receipt.test.mjs'
+      - 'tests/deployment-crash-receipt-model.mjs'
       - '.github/workflows/deployment-crash-receipt.yml'
   push:
     branches: [main]
     paths:
       - 'tests/deployment-crash-receipt.test.mjs'
+      - 'tests/deployment-crash-receipt-model.mjs'
       - '.github/workflows/deployment-crash-receipt.yml'
 permissions:
   contents: read
@@ -27,6 +29,7 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
-          git hash-object tests/deployment-crash-receipt.test.mjs
+          git hash-object tests/deployment-crash-receipt.test.mjs tests/deployment-crash-receipt-model.mjs
           node --version
           node --test tests/deployment-crash-receipt.test.mjs
+          node tests/deployment-crash-receipt-model.mjs
