@@ -38,13 +38,11 @@ pub async routine request(port: int): int {
   if cleanupStep.done; do return -3; fi
   val cleanup = cleanupStep.value.unwrap();
   await worker.get_done();
-  val firstCount = first.value as int;
-  val secondCount = second.value as int;
-  val cleanupCount = cleanup.value as int;
-  if cleanupCount != secondCount + 1000; do
-    val invalid = arr[1][port];
-  fi
+  // Check each observed mailbox value without a checked nominal cast.
+  if first.value != 1; do return -4; fi
+  if second.value != 2; do return -5; fi
+  if cleanup.value != 1002; do return -6; fi
   val terminal = await worker.outputs.next();
   if terminal.done != true; do val invalid = arr[1][port]; fi
-  return firstCount * 100 + secondCount;
+  return 102;
 }
