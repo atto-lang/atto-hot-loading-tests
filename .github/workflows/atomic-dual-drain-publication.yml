@@ -1,0 +1,27 @@
+name: Atomic dual-drain publication (HOST_MODEL)
+on:
+  pull_request:
+    paths:
+      - 'research/2026-12/atomic-dual-drain-publication.mjs'
+      - '.github/workflows/atomic-dual-drain-publication.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Exact-head model replay
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          node research/2026-12/atomic-dual-drain-publication.mjs | grep -Fx '{"scope":"HOST_MODEL_SERIALIZED_ATOMIC_DESCRIPTOR","positive":{"states":745,"edges":9685,"accepted":3373,"commits":43,"recoveries":43,"queuedCommit":23,"blocked":218},"mutants":{"stale":"stale CAS","earlySnapshot":"snapshot before drain","split":"torn descriptor","staleCheckpoint":"publication conservation","missingReceipt":"torn descriptor","lostQueue":"abort lost accepted work","earlyPublish":"publish before drain (injected invalid prestate)"}}'
+          node --jitless research/2026-12/atomic-dual-drain-publication.mjs | grep -Fx '{"scope":"HOST_MODEL_SERIALIZED_ATOMIC_DESCRIPTOR","positive":{"states":745,"edges":9685,"accepted":3373,"commits":43,"recoveries":43,"queuedCommit":23,"blocked":218},"mutants":{"stale":"stale CAS","earlySnapshot":"snapshot before drain","split":"torn descriptor","staleCheckpoint":"publication conservation","missingReceipt":"torn descriptor","lostQueue":"abort lost accepted work","earlyPublish":"publish before drain (injected invalid prestate)"}}'
+          test -z "$(git status --porcelain --untracked-files=all)"
