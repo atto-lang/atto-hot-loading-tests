@@ -18,7 +18,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - name: Validate shell syntax
-        run: bash -n scripts/test.sh
+        run: |
+          bash -n scripts/test.sh scripts/native-proof.sh scripts/verify-native-image-component-version.sh scripts/test-native-image-component-version.sh
+          bash scripts/test-native-image-component-version.sh
       - name: Rust audit unit tests
         run: cargo test --offline --locked --manifest-path tools/audit/Cargo.toml
       - name: Verify source pins, fixtures, and OTP matrix
@@ -69,7 +71,7 @@ jobs:
           set -euo pipefail
           java --version
           native-image --version
-          bash oreslang-source.java/scripts/verify-native-image-component-version.sh oreslang-source.java/pom.xml
+          bash suite/scripts/verify-native-image-component-version.sh oreslang-source.java/pom.xml
       - name: Verify source identity and run actual integration tests
         working-directory: suite
         env:
