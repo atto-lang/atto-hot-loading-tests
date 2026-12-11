@@ -57,15 +57,19 @@ jobs:
           GIT_TERMINAL_PROMPT=0 git -C oreslang-source.java -c credential.helper= fetch --no-tags --depth=1 origin "$expected"
           git -C oreslang-source.java checkout --detach FETCH_HEAD
           test "$(git -C oreslang-source.java rev-parse HEAD)" = "$expected"
-      - name: Install GraalVM JDK 25 and Maven cache
-        uses: actions/setup-java@v4
+      - name: Install matching GraalVM Native Image toolchain
+        uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
         with:
-          distribution: graalvm
+          version: '25.3'
           java-version: '25'
+          distribution: 'graalvm'
           cache: maven
-          cache-dependency-path: |
-            suite/pom.xml
-            oreslang-source.java/pom.xml
+      - name: Require exact Graal and Truffle component version
+        run: |
+          set -euo pipefail
+          java --version
+          native-image --version
+          bash oreslang-source.java/scripts/verify-native-image-component-version.sh oreslang-source.java/pom.xml
       - name: Verify source identity and run actual integration tests
         working-directory: suite
         env:
@@ -83,7 +87,7 @@ jobs:
           sha256sum target/live-upgrade-aot
       - name: Upload JUnit failure evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: hot-loading-junit-reports
           path: |
