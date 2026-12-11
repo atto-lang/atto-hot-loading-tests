@@ -2,12 +2,14 @@ name: Generation inbox differential checks (HOST_MODEL)
 on:
   pull_request:
     paths:
+      - 'research/2026-12/protocol-trace-inclusion.mjs'
       - 'reference/generation_inbox.py'
       - 'tests/test_generation*.py'
       - '.github/workflows/generation-inbox-reference.yml'
   push:
     branches: [main]
     paths:
+      - 'research/2026-12/protocol-trace-inclusion.mjs'
       - 'reference/generation_inbox.py'
       - 'tests/test_generation*.py'
       - '.github/workflows/generation-inbox-reference.yml'
@@ -35,5 +37,7 @@ jobs:
         run: |
           python3 --version
           python3 -m unittest discover -s tests -p 'test_generation*.py' -v
+      - name: Execute protocol and composition model
+        run: node research/2026-12/protocol-trace-inclusion.mjs
       - name: Evidence boundary
         run: echo 'HOST_MODEL only; compiled guest, concurrent runtime and hot upgrade remain NOT_EXECUTED.'
