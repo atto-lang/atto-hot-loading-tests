@@ -1,0 +1,38 @@
+name: Same-process module canary (HOST_WITNESS)
+on:
+  pull_request:
+    paths:
+      - 'tests/same-process-canary.test.mjs'
+      - 'tests/canary-fixtures/**'
+      - '.github/workflows/same-process-canary.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tests/same-process-canary.test.mjs'
+      - 'tests/canary-fixtures/**'
+      - '.github/workflows/same-process-canary.yml'
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify identity
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          git hash-object tests/same-process-canary.test.mjs tests/canary-fixtures/*.mjs
+      - name: Execute real Node modules
+        run: |
+          set -euo pipefail
+          node --test tests/same-process-canary.test.mjs | tee /tmp/witness.log
+          grep -F 'HOST_WITNESS_PASS buckets=10000 candidate=100 rollback_value=16 pid_unchanged=true' /tmp/witness.log
+          node --jitless --test tests/same-process-canary.test.mjs
