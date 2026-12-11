@@ -1,0 +1,8 @@
+target/
+.ores/
+.idea/
+*.iml
+.DS_Store
+
+tmp/
+temp/

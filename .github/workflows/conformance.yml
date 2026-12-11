@@ -1,0 +1,98 @@
+name: Hot-loading conformance
+
+on:
+  pull_request:
+  push:
+    branches:
+      - 'test/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fixture-audit:
+    name: Fixture and contract audit (NOT runtime tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate shell syntax
+        run: |
+          bash -n scripts/test.sh scripts/native-proof.sh scripts/verify-native-image-component-version.sh scripts/test-native-image-component-version.sh
+          bash scripts/test-native-image-component-version.sh
+      - name: Rust audit unit tests
+        run: cargo test --offline --locked --manifest-path tools/audit/Cargo.toml
+      - name: Verify source pins, fixtures, and OTP matrix
+        run: cargo run --offline --locked --quiet --manifest-path tools/audit/Cargo.toml
+
+  runtime-integration:
+    name: Real pinned GraalVM source integration
+    # Always gate PRs and pushes on actual source-backed integration.
+    # An unavailable pinned public revision is a hard validation blocker, never a green skip.
+    needs: fixture-audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout test suite
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          path: suite
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Bind harness to exact head and tree
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git -C suite rev-parse HEAD)" = "$EXPECTED_HEAD"
+          test -z "$(git -C suite status --porcelain)"
+          git -C suite rev-parse 'HEAD^{tree}'
+      - name: Fetch pinned public canonical compiler without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          read -r expected < suite/SOURCE_REF
+          [[ "$expected" =~ ^[0-9a-f]{40}$ ]]
+          git init oreslang-source.java
+          git -C oreslang-source.java remote add origin https://github.com/atto-lang/atto-source.java.git
+          GIT_TERMINAL_PROMPT=0 git -C oreslang-source.java -c credential.helper= fetch --no-tags --depth=1 origin "$expected"
+          git -C oreslang-source.java checkout --detach FETCH_HEAD
+          test "$(git -C oreslang-source.java rev-parse HEAD)" = "$expected"
+      - name: Install matching GraalVM Native Image toolchain
+        uses: graalvm/setup-graalvm@27b360dbb857524eaf0b4c4cef364d38e5b4f173
+        with:
+          version: '25.3'
+          java-version: '25'
+          distribution: 'graalvm'
+          cache: maven
+      - name: Require exact Graal and Truffle component version
+        run: |
+          set -euo pipefail
+          java --version
+          native-image --version
+          bash suite/scripts/verify-native-image-component-version.sh oreslang-source.java/pom.xml
+      - name: Verify source identity and run actual integration tests
+        working-directory: suite
+        env:
+          ORESLANG_SOURCE_DIR: ${{ github.workspace }}/oreslang-source.java
+        run: bash scripts/test.sh
+      - name: Run independent Native Image live-upgrade proof (AOT host, interpreted guest)
+        working-directory: suite
+        env:
+          ORESLANG_SOURCE_DIR: ${{ github.workspace }}/oreslang-source.java
+        run: |
+          set -euo pipefail
+          bash scripts/native-proof.sh | tee target/live-upgrade-native.log
+          grep -Fx 'BUILD_KIND=AOT' target/live-upgrade-native.log
+          grep -Fx 'LIVE_UPGRADE_PROOF_PASS' target/live-upgrade-native.log
+          sha256sum target/live-upgrade-aot
+      - name: Upload JUnit failure evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: hot-loading-junit-reports
+          path: |
+            suite/target/surefire-reports/
+            suite/target/live-upgrade-native.log
+          if-no-files-found: ignore
