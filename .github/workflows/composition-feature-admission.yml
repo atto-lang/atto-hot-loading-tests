@@ -1,0 +1,33 @@
+name: Composition feature admission (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'research/2026-12/composition-feature-admission.mjs'
+      - 'docs/COMPOSITION_FEATURE_ADMISSION.md'
+      - '.github/workflows/composition-feature-admission.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'research/2026-12/composition-feature-admission.mjs'
+      - 'docs/COMPOSITION_FEATURE_ADMISSION.md'
+      - '.github/workflows/composition-feature-admission.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify source and execute bounded model
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          git hash-object research/2026-12/composition-feature-admission.mjs
+          node research/2026-12/composition-feature-admission.mjs
