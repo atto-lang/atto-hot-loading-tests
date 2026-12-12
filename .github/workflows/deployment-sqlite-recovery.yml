@@ -1,0 +1,32 @@
+name: Deployment SQLite recovery (HOST_WITNESS)
+on:
+  pull_request:
+    paths:
+      - 'tests/deployment-sqlite-recovery.test.mjs'
+      - '.github/workflows/deployment-sqlite-recovery.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tests/deployment-sqlite-recovery.test.mjs'
+      - '.github/workflows/deployment-sqlite-recovery.yml'
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Exact identity and SQLite process tests
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          git hash-object tests/deployment-sqlite-recovery.test.mjs
+          node --version
+          node --no-warnings --test tests/deployment-sqlite-recovery.test.mjs
