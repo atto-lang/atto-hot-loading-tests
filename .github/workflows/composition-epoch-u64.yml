@@ -1,0 +1,36 @@
+name: Composition epoch inductive reference (MODEL_ONLY)
+on:
+  pull_request:
+    paths:
+      - 'research/2026-12/composition-epoch-u64.smt2'
+      - '.github/workflows/composition-epoch-u64.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'research/2026-12/composition-epoch-u64.smt2'
+      - '.github/workflows/composition-epoch-u64.yml'
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Replay exact SMT reference
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          git hash-object research/2026-12/composition-epoch-u64.smt2
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends z3
+          z3 -version
+          result="$(z3 research/2026-12/composition-epoch-u64.smt2)"
+          printf '%s\n' "$result"
+          test "$(printf '%s\n' "$result" | paste -sd ' ' -)" = 'unsat unsat unsat unsat unsat unsat unsat sat sat sat'
