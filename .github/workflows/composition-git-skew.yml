@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'research/2026-12/composition-git-skew.mjs'
+      - 'research/2026-12/composition-git-witness.mjs'
       - '.github/workflows/composition-git-skew.yml'
   push:
     branches: [main]
     paths:
       - 'research/2026-12/composition-git-skew.mjs'
+      - 'research/2026-12/composition-git-witness.mjs'
       - '.github/workflows/composition-git-skew.yml'
 permissions:
   contents: read
@@ -28,4 +30,4 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           git log -1 --format='SOURCE_HEAD_TREE %H %T'
           git hash-object research/2026-12/composition-git-skew.mjs
-          node research/2026-12/composition-git-skew.mjs
+          node research/2026-12/composition-git-witness.mjs
