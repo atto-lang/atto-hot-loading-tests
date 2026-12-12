@@ -70,3 +70,4 @@ function verifySkew(){
  return {graphs,cases,thresholdAndUnknownControls:4,invalidControls:3};
 }
 console.log(JSON.stringify(verifySkew()));
+export { classifySkew };
