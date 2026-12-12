@@ -1,0 +1,32 @@
+name: Composition manifest identity (HOST_REFERENCE)
+on:
+  pull_request:
+    paths:
+      - 'research/2026-12/composition-manifest-identity.mjs'
+      - '.github/workflows/composition-manifest-identity.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'research/2026-12/composition-manifest-identity.mjs'
+      - '.github/workflows/composition-manifest-identity.yml'
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Verify exact descriptor bytes and fixture digest
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          git log -1 --format='SOURCE_HEAD_TREE %H %T'
+          git hash-object research/2026-12/composition-manifest-identity.mjs
+          node research/2026-12/composition-manifest-identity.mjs > result.json
+          node -e 'const r=require("./result.json"); if(r.identity!=="af5afa61e8069c2f449324329dca718f9b8e966c3893e3c3b32bb540d6ed177e") process.exit(1); console.log(r.identity)'
